@@ -345,7 +345,7 @@ class AuditoriaSeguridadLogicaFixesTest extends TestCase
         Cache::forget('document_lookup:dni:72345679');
         config([
             'services.apiperu.token' => str_repeat('a', 64),
-            'services.apiperu.document_url' => 'https://api.apis.net.pe/v2',
+            'services.apiperu.document_url' => 'https://apiperu.dev/api',
         ]);
 
         Http::fake(function (\Illuminate\Http\Client\Request $request) {
@@ -377,6 +377,49 @@ class AuditoriaSeguridadLogicaFixesTest extends TestCase
 
         $fallido = app(DocumentLookupService::class)->lookup('DNI', '72345679');
         $this->assertFalse($fallido['success']);
+    }
+
+    public function test_consulta_ruc_usa_el_proveedor_configurado_con_token_hexadecimal(): void
+    {
+        Cache::forget('document_lookup:ruc:20123456789');
+        config([
+            'services.apiperu.token' => str_repeat('a', 64),
+            'services.apiperu.document_url' => 'https://api.apis.net.pe/v2',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.apis.net.pe/v2/sunat/ruc*' => Http::response([
+                'razonSocial' => 'EMPRESA DE PRUEBA',
+                'direccion' => 'LIMA',
+            ]),
+        ]);
+
+        $resultado = app(DocumentLookupService::class)->lookup('RUC', '20123456789');
+
+        $this->assertTrue($resultado['success']);
+        $this->assertSame('EMPRESA DE PRUEBA', $resultado['data']['nombre_o_razon_social']);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request): bool => $request->url() === 'https://api.apis.net.pe/v2/sunat/ruc?numero=20123456789'
+            && $request->hasHeader('Authorization', 'Bearer '.str_repeat('a', 64)));
+    }
+
+    public function test_consulta_ruc_no_envia_credencial_a_otro_proveedor_si_recibe_401(): void
+    {
+        Cache::forget('document_lookup:ruc:20123456780');
+        config([
+            'services.apiperu.token' => str_repeat('a', 64),
+            'services.apiperu.document_url' => 'https://api.apis.net.pe/v2',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.apis.net.pe/v2/sunat/ruc*' => Http::response([], 401),
+        ]);
+
+        $resultado = app(DocumentLookupService::class)->lookup('RUC', '20123456780');
+
+        $this->assertFalse($resultado['success']);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request): bool => $request->url() === 'https://api.apis.net.pe/v2/sunat/ruc?numero=20123456780');
     }
 
     public function test_mozo_deliver_all_solo_entrega_platos_listos_y_ciclo_cierre_limpieza(): void
