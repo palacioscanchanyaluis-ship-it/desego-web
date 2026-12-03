@@ -18,7 +18,7 @@ WORKDIR /var/www/html
 RUN apt-get update \
     && apt-get install -y libicu-dev libzip-dev libonig-dev unzip \
     && docker-php-ext-install intl opcache pdo_mysql zip mbstring \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite headers deflate filter \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2.8 /usr/bin/composer /usr/bin/composer
@@ -42,12 +42,39 @@ RUN php artisan package:discover --ansi
 
 RUN chown -R www-data:www-data storage bootstrap/cache public/uploads
 
+# Configuracion del puerto de Render
 RUN sed -i 's/Listen 80/Listen 10000/' /etc/apache2/ports.conf \
     && sed -i 's/:80>/:10000>/' /etc/apache2/sites-available/000-default.conf \
     && sed -i 's|DocumentRoot /var/www/html|DocumentRoot /var/www/html/public|' /etc/apache2/sites-available/000-default.conf
 
+# Configuracion de Laravel
 RUN printf '<Directory /var/www/html/public>\nAllowOverride All\nRequire all granted\n</Directory>\n' > /etc/apache2/conf-available/laravel.conf \
     && a2enconf laravel
+
+# Optimizacion de PHP OPcache
+RUN printf '%s\n' \
+    'opcache.enable=1' \
+    'opcache.enable_cli=0' \
+    'opcache.memory_consumption=128' \
+    'opcache.interned_strings_buffer=16' \
+    'opcache.max_accelerated_files=20000' \
+    'opcache.validate_timestamps=1' \
+    'opcache.revalidate_freq=60' \
+    > "$PHP_INI_DIR/conf.d/99-desego-performance.ini"
+
+# Compresion y cache de recursos Vite
+RUN printf '%s\n' \
+    '<Directory /var/www/html/public/build/assets>' \
+    '    AddOutputFilterByType DEFLATE text/css text/javascript application/javascript image/svg+xml' \
+    '    <FilesMatch "\.(css|js|mjs)$">' \
+    '        Header set Cache-Control "public, max-age=31536000, immutable"' \
+    '    </FilesMatch>' \
+    '</Directory>' \
+    > /etc/apache2/conf-available/desego-performance.conf \
+    && a2enconf desego-performance
+
+# Verificar configuracion de Apache
+RUN apache2ctl configtest
 
 EXPOSE 10000
 
