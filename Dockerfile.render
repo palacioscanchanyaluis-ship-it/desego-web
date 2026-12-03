@@ -1,3 +1,4 @@
+
 FROM node:22-bookworm-slim AS frontend
 
 WORKDIR /var/www/html
@@ -62,9 +63,10 @@ RUN printf '%s\n' \
     'opcache.revalidate_freq=60' \
     > "$PHP_INI_DIR/conf.d/99-desego-performance.ini"
 
-# Compresion y cache de recursos Vite
+# Compresion, cache y CORS de recursos Vite
 RUN printf '%s\n' \
     '<Directory /var/www/html/public/build/assets>' \
+    '    Header always set Access-Control-Allow-Origin "https://desego-web-vercel-proxy.vercel.app"' \
     '    AddOutputFilterByType DEFLATE text/css text/javascript application/javascript image/svg+xml' \
     '    <FilesMatch "\.(css|js|mjs)$">' \
     '        Header set Cache-Control "public, max-age=31536000, immutable"' \

@@ -6,6 +6,10 @@
   "outputDirectory": "public",
   "rewrites": [
     {
+      "source": "/",
+      "destination": "https://desego-web.onrender.com/"
+    },
+    {
       "source": "/:path*",
       "destination": "https://desego-web.onrender.com/:path*"
     }
