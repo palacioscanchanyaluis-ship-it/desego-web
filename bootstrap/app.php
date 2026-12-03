@@ -24,6 +24,15 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+
+        // Configuración HTTPS exclusiva para Render.
+        if (getenv('RENDER') === 'true') {
+            $middleware->trustProxies(
+                at: '*',
+                headers: Request::HEADER_X_FORWARDED_PROTO
+            );
+        }
+
         $middleware->validateCsrfTokens(except: [
             'api/v1/*',
             'api/mobile/dining/tts',
@@ -73,7 +82,6 @@ return Application::configure(basePath: dirname(__DIR__))
                 403 => 'no_autorizado',
                 404 => 'no_encontrado',
                 409 => 'conflicto_estado',
-                422 => 'validacion_fallida',
                 429 => 'limite_excedido',
                 default => 'error_servidor',
             };
