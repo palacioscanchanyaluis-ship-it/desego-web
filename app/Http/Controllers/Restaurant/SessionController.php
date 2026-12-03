@@ -51,7 +51,7 @@ class SessionController extends Controller
         $autenticacion->iniciarSesionWeb($request, $datos['email'], $datos['password'], true);
         $request->session()->put('desego_remember', ! empty($datos['remember']));
 
-        return redirect('/admin');
+        return new RedirectResponse('/admin', 303);
     }
 
     public function forgotPassword(): Response
